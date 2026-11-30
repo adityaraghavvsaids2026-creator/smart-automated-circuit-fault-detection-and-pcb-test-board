@@ -1,0 +1,708 @@
+#include <Wire.h>
+
+#include <LiquidCrystal_I2C.h>
+
+
+
+// ==================================
+
+// SMART CIRCUIT DIAGNOSTIC SYSTEM
+
+// Arduino UNO R3
+
+// ==================================
+
+
+
+// LCD ADDRESS
+
+LiquidCrystal_I2C lcd(0x27, 16, 2);
+
+
+
+// OUTPUT PINS
+
+const int RED_LED = 5;
+
+const int GREEN_LED = 6;
+
+const int YELLOW_LED = 7;
+
+
+
+const int BUZZER = 3;
+
+const int RELAY = 8;
+
+
+
+// INPUT PINS
+
+const int START_BUTTON = 2;
+
+
+
+const int SENSOR1 = A0;
+
+const int SENSOR2 = A1;
+
+const int SENSOR3 = A2;
+
+
+
+// RELAY CONFIGURATION
+
+// Common active-LOW relay module
+
+const bool RELAY_ACTIVE_LOW = true;
+
+
+
+// ADC THRESHOLDS
+
+// Example values for test points expected
+
+// to produce approximately 4.5V or more.
+
+
+
+const int FAULT_LIMIT = 800;
+
+const int NORMAL_LIMIT = 900;
+
+
+
+// Arduino ADC reference voltage
+
+const float ADC_REFERENCE = 5.0;
+
+
+
+// Sensor readings
+
+int sensorValue[3];
+
+float sensorVoltage[3];
+
+
+
+// ==================================
+
+// RELAY CONTROL
+
+// ==================================
+
+
+
+void relayControl(bool state) {
+
+
+
+if (RELAY_ACTIVE_LOW) {
+
+digitalWrite(RELAY, state ? LOW : HIGH);
+
+}
+
+else {
+
+digitalWrite(RELAY, state ? HIGH : LOW);
+
+}
+
+}
+
+
+
+// ==================================
+
+// LED CONTROL
+
+// ==================================
+
+
+
+void allLEDsOff() {
+
+
+
+digitalWrite(RED_LED, LOW);
+
+digitalWrite(GREEN_LED, LOW);
+
+digitalWrite(YELLOW_LED, LOW);
+
+}
+
+
+
+// ==================================
+
+// SENSOR READING
+
+// ==================================
+
+
+
+int readSensor(int pin) {
+
+
+
+long total = 0;
+
+
+
+for (int i = 0; i < 10; i++) {
+
+
+
+total += analogRead(pin);
+
+delay(5);
+
+
+
+}
+
+
+
+return total / 10;
+
+}
+
+
+
+// ==================================
+
+// FAULT DETECTION
+
+// ==================================
+
+
+
+String checkStatus(int value) {
+
+
+
+if (value < FAULT_LIMIT) {
+
+return "FAULT";
+
+}
+
+
+
+else if (value < NORMAL_LIMIT) {
+
+return "WARNING";
+
+}
+
+
+
+else {
+
+return "NORMAL";
+
+}
+
+}
+
+
+
+// ==================================
+
+// BUZZER ALERT
+
+// ==================================
+
+
+
+void buzzerAlert() {
+
+
+
+digitalWrite(BUZZER, HIGH);
+
+delay(400);
+
+
+
+digitalWrite(BUZZER, LOW);
+
+delay(200);
+
+
+
+digitalWrite(BUZZER, HIGH);
+
+delay(400);
+
+
+
+digitalWrite(BUZZER, LOW);
+
+}
+
+
+
+// ==================================
+
+// MAIN TEST FUNCTION
+
+// ==================================
+
+
+
+void runDiagnostic() {
+
+
+
+allLEDsOff();
+
+digitalWrite(BUZZER, LOW);
+
+
+
+lcd.clear();
+
+lcd.setCursor(0, 0);
+
+lcd.print("TEST STARTING");
+
+
+
+lcd.setCursor(0, 1);
+
+lcd.print("PLEASE WAIT");
+
+
+
+Serial.println();
+
+Serial.println("SMART CIRCUIT DIAGNOSTIC");
+
+Serial.println("------------------------");
+
+
+
+// Activate test circuit
+
+lcd.clear();
+
+lcd.print("RELAY ACTIVATED");
+
+
+
+relayControl(true);
+
+
+
+delay(500);
+
+
+
+// Read three analog sensors
+
+sensorValue[0] = readSensor(SENSOR1);
+
+sensorValue[1] = readSensor(SENSOR2);
+
+sensorValue[2] = readSensor(SENSOR3);
+
+
+
+// Disable test circuit
+
+relayControl(false);
+
+
+
+// Convert ADC readings to pin voltage
+
+for (int i = 0; i < 3; i++) {
+
+
+
+sensorVoltage[i] =
+
+sensorValue[i] * ADC_REFERENCE / 1023.0;
+
+
+
+}
+
+
+
+// Determine channel status
+
+bool faultFound = false;
+
+bool warningFound = false;
+
+
+
+for (int i = 0; i < 3; i++) {
+
+
+
+String status = checkStatus(sensorValue[i]);
+
+
+
+Serial.print("Circuit ");
+
+Serial.print(i + 1);
+
+
+
+Serial.print(" | ADC: ");
+
+Serial.print(sensorValue[i]);
+
+
+
+Serial.print(" | Voltage: ");
+
+Serial.print(sensorVoltage[i], 2);
+
+
+
+Serial.print("V | Status: ");
+
+Serial.println(status);
+
+
+
+if (status == "FAULT") {
+
+faultFound = true;
+
+}
+
+
+
+else if (status == "WARNING") {
+
+warningFound = true;
+
+}
+
+}
+
+
+
+// ==================================
+
+// DISPLAY INDIVIDUAL SENSOR RESULTS
+
+// ==================================
+
+
+
+for (int i = 0; i < 3; i++) {
+
+
+
+lcd.clear();
+
+
+
+lcd.setCursor(0, 0);
+
+lcd.print("CIRCUIT ");
+
+lcd.print(i + 1);
+
+lcd.print(": ");
+
+lcd.print(checkStatus(sensorValue[i]));
+
+
+
+lcd.setCursor(0, 1);
+
+lcd.print("ADC:");
+
+lcd.print(sensorValue[i]);
+
+
+
+lcd.print(" ");
+
+lcd.print(sensorVoltage[i], 1);
+
+lcd.print("V");
+
+
+
+delay(1500);
+
+
+
+}
+
+
+
+// ==================================
+
+// FINAL RESULT
+
+// ==================================
+
+
+
+lcd.clear();
+
+
+
+if (faultFound) {
+
+
+
+digitalWrite(RED_LED, HIGH);
+
+
+
+lcd.setCursor(0, 0);
+
+lcd.print("FAULT DETECTED");
+
+
+
+lcd.setCursor(0, 1);
+
+lcd.print("CHECK CIRCUIT");
+
+
+
+Serial.println("FINAL RESULT: FAULT");
+
+
+
+buzzerAlert();
+
+
+
+}
+
+
+
+else if (warningFound) {
+
+
+
+digitalWrite(YELLOW_LED, HIGH);
+
+
+
+lcd.setCursor(0, 0);
+
+lcd.print("WARNING FOUND");
+
+
+
+lcd.setCursor(0, 1);
+
+lcd.print("CHECK VOLTAGE");
+
+
+
+Serial.println("FINAL RESULT: WARNING");
+
+
+
+}
+
+
+
+else {
+
+
+
+digitalWrite(GREEN_LED, HIGH);
+
+
+
+lcd.setCursor(0, 0);
+
+lcd.print("SYSTEM NORMAL");
+
+
+
+lcd.setCursor(0, 1);
+
+lcd.print("ALL POINTS OK");
+
+
+
+Serial.println("FINAL RESULT: NORMAL");
+
+
+
+}
+
+
+
+Serial.println("------------------------");
+
+
+
+}
+
+
+
+// ==================================
+
+// SETUP
+
+// ==================================
+
+
+
+void setup() {
+
+
+
+Serial.begin(9600);
+
+
+
+pinMode(RED_LED, OUTPUT);
+
+pinMode(GREEN_LED, OUTPUT);
+
+pinMode(YELLOW_LED, OUTPUT);
+
+
+
+pinMode(BUZZER, OUTPUT);
+
+pinMode(RELAY, OUTPUT);
+
+
+
+pinMode(START_BUTTON, INPUT_PULLUP);
+
+
+
+allLEDsOff();
+
+
+
+digitalWrite(BUZZER, LOW);
+
+
+
+relayControl(false);
+
+
+
+// Initialize LCD
+
+lcd.init();
+
+lcd.backlight();
+
+
+
+lcd.setCursor(0, 0);
+
+lcd.print("SMART CIRCUIT");
+
+
+
+lcd.setCursor(0, 1);
+
+lcd.print("DIAGNOSTIC SYS");
+
+
+
+Serial.println("SMART CIRCUIT SYSTEM");
+
+Serial.println("SYSTEM INITIALIZED");
+
+
+
+delay(2000);
+
+
+
+lcd.clear();
+
+
+
+lcd.print("PRESS START");
+
+
+
+lcd.setCursor(0, 1);
+
+lcd.print("TO TEST CIRCUIT");
+
+
+
+}
+
+
+
+// ==================================
+
+// MAIN LOOP
+
+// ==================================
+
+
+
+void loop() {
+
+
+
+if (digitalRead(START_BUTTON) == LOW) {
+
+
+
+delay(40);
+
+
+
+if (digitalRead(START_BUTTON) == LOW) {
+
+
+
+runDiagnostic();
+
+
+
+// Wait for button release
+
+while (digitalRead(START_BUTTON) == LOW) {
+
+delay(10);
+
+}
+
+
+
+lcd.clear();
+
+lcd.print("PRESS START");
+
+
+
+lcd.setCursor(0, 1);
+
+lcd.print("TO TEST CIRCUIT");
+
+
+
+}
+
+
+
+}
+
+
+
+}
+
